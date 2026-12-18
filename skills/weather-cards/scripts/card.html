@@ -37,16 +37,127 @@ function icon(code,day=true,event=null){
 // Bar color follows actual temperature (C), so cold days read blue and warm days green to orange.
 function tempColor(c){const stops=[[-10,[94,129,244]],[0,[64,156,240]],[7,[56,184,226]],[13,[52,199,160]],[20,[118,205,92]],[26,[240,196,70]],[32,[245,134,60]],[38,[232,84,70]]];if(c<=stops[0][0])return 'rgb('+stops[0][1]+')';for(let i=1;i<stops.length;i++){const[a,ca]=stops[i-1],[b,cb]=stops[i];if(c<=b){const t=(c-a)/(b-a);return 'rgb('+ca.map((v,j)=>Math.round(v+(cb[j]-v)*t))+')'}}return 'rgb('+stops[stops.length-1][1]+')'}
 function el(tag,cls,text){let n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+// Optional provider extras (Pirate Weather). Every block hides when its data is null; provider text uses textContent only.
+// New UI is styled only with --wc-* tokens, currentColor and translucent tints so it follows the host or OS theme.
+const str=v=>typeof v==='string'&&v.trim()?v.trim():'',num=v=>typeof v==='number'&&Number.isFinite(v)?v:null,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null;
+const providerNames={'open-meteo':'Open-Meteo',pirate:'Pirate Weather'},providerUrls={'open-meteo':'https://open-meteo.com/',pirate:'https://pirateweather.net/'},providerName=()=>str(obj(D.provider)?.name)||'Open-Meteo';
+const httpsUrl=v=>{try{const u=new URL(str(v));return u.protocol==='https:'?u.href:''}catch(e){return ''}};
+const fixed=(v,d)=>{const s=v.toFixed(d);return /^-?0\.0*$/.test(s)&&v>0?'<'+(1/10**d).toFixed(d):s.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')};
+const rate=v=>unit==='F'?fixed(v/25.4,2)+' in/h':fixed(v,v<1?2:1)+' mm/h',depth=v=>unit==='F'?fixed(v/2.54,1)+' in':fixed(v,1)+' cm',dist=v=>Math.round(unit==='F'?v/1.609344:v)+(unit==='F'?' mi':' km');
+const compass=b=>['N','NE','E','SE','S','SW','W','NW'][Math.round((((b%360)+360)%360)/45)%8];
+const pirateCss='.wx-sec{border-top:1px solid var(--wc-line);padding:10px 17px 12px;font-size:13px}.wx-sec>summary{cursor:pointer;color:var(--wc-muted);margin:0 -4px;padding:2px 4px;border-radius:8px;overflow-wrap:anywhere}.wx-sec>summary:hover{color:var(--wc-fg)}.wx-sec>summary:focus-visible,.wx-sec button:focus-visible,.wx-sec a:focus-visible{outline:2px solid var(--wc-blue);outline-offset:1px}.wx-sec[open]>summary{margin-bottom:8px}.wx-muted{color:var(--wc-muted)}.wx-small{font-size:12px}.wx-banner{margin:10px 10px 0;padding:8px 12px;border-radius:12px;font-size:13px;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 16%,transparent);overflow-wrap:anywhere}.wx-banner .wx-small{margin-top:2px}.wx-rows{display:grid;gap:6px}.wx-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.wx-row>*{min-width:0;overflow-wrap:anywhere}.wx-row>:last-child{text-align:right;margin-left:auto}.wx-chart{display:flex;gap:6px;margin-top:8px}.wx-plot{position:relative;flex:1;min-width:0;height:60px;border-bottom:1px solid var(--wc-track)}.wx-guide{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,currentColor 20%,transparent)}.wx-bar{position:absolute;bottom:0;width:calc(100% / 61 - 1px);min-width:1px;border-radius:2px 2px 0 0;background:var(--wc-blue)}.wx-bar.wx-gap{height:3px;background:color-mix(in srgb,currentColor 25%,transparent)}.wx-scale{position:relative;width:52px;flex:none;height:60px;font-size:10px;line-height:10px}.wx-scale span{position:absolute;left:0;transform:translateY(50%)}.wx-axis{display:flex;justify-content:space-between;margin:3px 58px 0 0;font-size:11px}.wx-alert{padding:8px 0;overflow-wrap:anywhere}.wx-alert+.wx-alert{border-top:1px solid var(--wc-line)}.wx-alert-title{font-weight:600;font-size:14px;overflow-wrap:anywhere}.wx-desc{white-space:pre-line;overflow-wrap:anywhere;margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.wx-desc.wx-full{display:block;-webkit-line-clamp:unset}.wx-link{background:transparent;color:inherit;padding:2px 0;font-size:12px;text-decoration:underline;margin-right:14px}.wx-sec a{color:inherit}.wx-daynote,.wx-ainote{margin-top:8px;font-size:13px;overflow-wrap:anywhere}.wx-ainote{color:var(--wc-muted)}.wx-list{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}@media(max-width:390px){.wx-sec{padding:10px 14px 12px}}';
+const alertCss=`
+#wx-alerts summary{min-height:44px;box-sizing:border-box;padding:12px 4px;font-weight:600;cursor:pointer;overflow-wrap:anywhere;color:var(--wc-fg)}
+#wx-alerts>summary{margin-bottom:0}
+#wx-alerts[open]>summary .wx-lead,#wx-alerts:not([open])>summary .wx-count{display:none}
+.wx-rest{border-top:1px solid var(--wc-line)}
+.wx-severity{display:inline-block;max-width:100%;box-sizing:border-box;margin:4px 6px 4px 0;padding:2px 6px;border-radius:4px;font-size:12px;font-weight:600;background:#515762;color:white}
+.wx-severity[data-level=extreme]{background:#97152e}
+.wx-severity[data-level=severe]{background:#a53b08}
+.wx-severity[data-level=moderate]{background:#ffe091;color:#4b3100}
+.wx-severity[data-level=minor]{background:#cee9ff;color:#103b60}
+`;
+const reasonLabels={missing_key:'no API key configured',cooldown:'cooling down after a rate limit',quota:'quota reached',unauthorized:'API key rejected',http_error:'service error',network:'network error',invalid_response:'unexpected response'};
+function stamp(ts,withDay){const sameDay=dateKey(ts)===dateKey(D.source_time);return fmt(ts,withDay||!sameDay?{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{hour:'numeric',minute:'2-digit'})}
+const secOrder=['wx-minutely','wx-details','wx-models','wx-ai'];
+// Next-hour chart sits under current conditions (after any alerts); the other extras sit just above the footer.
+function sec(id,title,open){let d=$(id);if(d)return d;d=el('details','wx-sec');d.id=id;d.open=!!open;d.append(el('summary',null,title),el('div','wx-body'));
+ if(id==='wx-minutely')($('wx-alerts')||document.querySelector('.card > .current')).after(d);else(secOrder.slice(secOrder.indexOf(id)+1).map($).find(Boolean)||document.querySelector('.card > .footer')).before(d);return d}
+function row(label,value,note){const r=el('div','wx-row'),a=el('span',null,label),b=el('span');b.append(document.createTextNode(value));if(note)b.append(el('span','wx-muted',' '+note));r.append(a,b);return r}
+function guard(f){try{f()}catch(e){console.error('weather-cards: optional section skipped',e)}}
+function pirateInit(){
+ const p=obj(D.provider),a=document.querySelector('.footer a');
+ if(p&&a){const url=providerUrls[p.id]||httpsUrl(p.url);a.textContent=providerName();if(url)a.href=url;}
+ const x=document.createElement('style');x.textContent=pirateCss+alertCss;document.head.append(x);
+ guard(()=>{const f=obj(D.fallback);if(!f)return;
+  const name=id=>providerNames[id]||str(id)||'Preferred provider',b=el('div','wx-banner'),ra=num(f.retry_after);b.id='wx-fallback';b.setAttribute('role','status');
+  b.append(el('div',null,name(f.requested)+' unavailable ('+(reasonLabels[f.reason]||'error')+(ra!==null?' · retry after '+stamp(ra):'')+') — showing '+name(f.used)));
+  if(str(f.detail))b.append(el('div','wx-small wx-muted',str(f.detail)));
+  document.querySelector('.card').prepend(b);});
+ guard(()=>{const al=Array.isArray(D.alerts)?D.alerts.filter(obj):[];if(!al.length)return;
+  const first=str(al[0].title)||'Weather alert',d=el('details','wx-sec');d.id='wx-alerts';
+  const warnings=al.filter(a=>a.warning===true).length,other=al.length-warnings;
+  d.open=warnings>0;
+  const summary=el('summary'),headline=(al.length===1?'Alert: ':al.length+' alerts: ')+first+(al.length>1?' and more':'');
+  if(warnings)summary.append(el('span','wx-lead',headline),el('span','wx-count',warnings===1?'1 priority alert':warnings+' priority alerts'));
+  else summary.textContent=headline;
+  d.append(summary);
+  const body=el('div','wx-body'),rest=warnings&&other?el('details','wx-rest'):null;
+  if(rest)rest.append(el('summary',null,other===1?'1 other notice':other+' other notices'));
+  for(const a of al){const n=el('div','wx-alert');n.append(el('div','wx-alert-title',str(a.title)||'Weather alert'));
+   const severity=str(a.severity)||'Unknown',label=el('span','wx-severity','Severity: '+severity);
+   label.dataset.level=severity.toLowerCase();n.append(label);
+   if(Array.isArray(a.regions))n.append(el('span','wx-small wx-muted',a.regions.map(str).filter(Boolean).join(', ')));
+   const t=num(a.time),e=num(a.expires),when=[t!==null&&'Effective '+stamp(t,true),e!==null&&'expires '+stamp(e,true)].filter(Boolean).join(' · ');if(when)n.append(el('div','wx-small wx-muted',when));
+   const desc=str(a.description);if(desc){const p=el('div','wx-desc',desc);n.append(p);if(desc.length>220||desc.split('\n').length>4){const t=el('button','wx-link','Show full text');t.type='button';t.setAttribute('aria-expanded','false');t.onclick=()=>{const on=p.classList.toggle('wx-full');t.textContent=on?'Show less':'Show full text';t.setAttribute('aria-expanded',on)};n.append(t);}}
+   const u=httpsUrl(a.uri);if(u){const l=el('a','wx-link','More info');l.href=u;l.target='_blank';l.rel='noopener noreferrer';n.append(l);}
+   (rest&&a.warning!==true?rest:body).append(n);}
+  if(rest)body.append(rest);
+  body.append(el('div','wx-small wx-muted','Alerts relayed by Pirate Weather from government sources; not an official warning service. Check local authorities.'));
+  d.append(body);document.querySelector('.card > .current').after(d);});
+ guard(()=>{const m=obj(D.models),src=Array.isArray(m?.sources)?m.sources.filter(obj):[];if(!src.length)return;
+  const d=sec('wx-models','Forecast models ('+src.length+')'),b=d.lastChild;b.append(el('div','wx-small wx-muted','Weather models blended by '+providerName()+(str(m.version)?' '+str(m.version):'')+'. Times are each model’s run (start) time.'));b.append(modelList(src));});
+ guard(()=>{const ai=obj(D.ai);if(!ai)return;const src=Array.isArray(ai.models)?ai.models.filter(obj):[];
+  // include=aimodels changes the blend itself (AI values preferred, Canadian models excluded), so say so outside the collapsed section.
+  if(ai.affects_forecast!==false){const n=el('div','wx-ainote','Experimental AI blend: prefers AI model values; Canadian models excluded');n.id='wx-ainote';document.querySelector('.card > .current').append(n);}
+  const d=sec('wx-ai','AI models (experimental)'),b=d.lastChild;b.append(el('div','wx-small wx-muted',str(ai.note)||'Experimental: this forecast prefers AI model values where supported.'));if(src.length)b.append(modelList(src));else b.append(el('div','wx-small wx-muted','No AI model run times reported.'));});
+}
+const isAi=s=>typeof s.ai==='boolean'?s.ai:/(^|[_-])ai/i.test(str(s.id));
+function modelList(src){
+ const fetched=Date.parse(D.retrieved_at||''),ref=Number.isFinite(fetched)?fetched/1000:D.source_time,refName=Number.isFinite(fetched)?'fetch':'forecast time',ul=el('ul','wx-list');
+ const utc=ts=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(ts*1000)+' UTC';
+ for(const s of src){const t=num(s.run_time),li=el('li'),head=el('div','wx-row');head.append(el('span',null,(str(s.label)||str(s.id)||'Model')+(isAi(s)?' (AI)':'')));li.append(head);
+  if(t===null)head.append(el('span','wx-muted','run time not reported'));
+  else{const ago=ref-t,rel=ago<0?'run after '+refName:ago<5400?'run '+Math.round(ago/60)+' min before '+refName:'run '+Math.round(ago/3600)+' h before '+refName;head.append(el('span',null,rel));li.append(el('div','wx-small wx-muted',utc(t)+' · '+stamp(t)+' local'));}
+  ul.append(li);}
+ return ul;
+}
+const minuteScale=v=>v<=0?0:v<2.5?Math.max(4,40*Math.log(Math.max(v,.05)/.05)/Math.log(50)):v<7.6?40+30*Math.log(v/2.5)/Math.log(7.6/2.5):Math.min(100,70+30*Math.log(v/7.6)/Math.log(50/7.6));
+const intensityName=v=>v<2.5?'light':v<7.6?'moderate':'heavy';
+function paintMinutely(){
+ const m=obj(D.minutely);if(!m)return;const rows=Array.isArray(m.data)?m.data.filter(r=>obj(r)&&num(r.time)!==null):[],t0=rows.length?rows[0].time:0,vals=rows.map(r=>num(r.intensity_mm_h)),known=vals.filter(v=>v!==null),peak=known.length?Math.max(...known):null,wet=peak!==null&&peak>=.1;
+ const types=[...new Set(rows.filter(r=>num(r.intensity_mm_h)>=.01).map(r=>str(r.type).toLowerCase()).filter(t=>['rain','snow','sleet','hail','ice'].includes(t)))];
+ const title=!known.length?'Minute data unavailable':known.length===vals.length&&peak<.01?'No precipitation expected in the next hour':wet?'Next hour: '+(str(m.summary)||'precipitation expected'):known.length<vals.length?'Next hour: minute data partly unavailable':'Next hour: trace precipitation possible';
+ const d=sec('wx-minutely','',wet);d.firstChild.textContent=title;const b=d.lastChild;b.replaceChildren();
+ if(!known.length){b.append(el('div','wx-small wx-muted','The provider did not report minute-by-minute intensity.'));return}
+ const pi=vals.indexOf(peak),pm=Math.round((rows[pi].time-t0)/60);
+ const line=(types.length?types.map(t=>t[0].toUpperCase()+t.slice(1)).join(', ')+' · ':'')+(peak>=.01?'peak '+rate(peak)+' ('+intensityName(peak)+')'+(pm>0?' in '+pm+' min':' now'):'no measurable precipitation')+(known.length<vals.length?' · some minutes missing':'');
+ b.append(el('div','wx-small',line[0].toUpperCase()+line.slice(1)));if(str(m.summary)&&!title.includes(str(m.summary)))b.append(el('div','wx-small wx-muted',str(m.summary)));
+ const chart=el('div','wx-chart'),plot=el('div','wx-plot'),scale=el('div','wx-scale wx-muted');chart.append(plot,scale);
+ plot.setAttribute('role','img');plot.setAttribute('aria-label','Precipitation intensity over the next 60 minutes. '+title+'. '+line+'.');
+ for(const [h,n] of [[40,'moderate'],[70,'heavy']]){const g=el('div','wx-guide');g.style.bottom=h+'%';plot.append(g)}
+ for(const [h,n] of [[20,'light'],[55,'moderate'],[85,'heavy']]){const s=el('span',null,n);s.style.bottom=h+'%';scale.append(s)}
+ rows.forEach((r,i)=>{const mi=Math.round((r.time-t0)/60);if(mi<0||mi>60)return;const v=vals[i],bar=el('div','wx-bar'+(v===null?' wx-gap':''));bar.style.left=(mi/61*100)+'%';if(v!==null)bar.style.height=minuteScale(v)+'%';bar.title='+'+mi+' min: '+(v===null?'no data':rate(v)+(str(r.type)&&v>=.01?' '+str(r.type):''));bar.setAttribute('aria-hidden','true');plot.append(bar)});
+ const axis=el('div','wx-axis wx-muted');axis.setAttribute('aria-hidden','true');for(const s of ['Now','+15','+30','+45','+60 min'])axis.append(el('span',null,s));
+ b.append(chart,axis,el('div','wx-small wx-muted','Scale: light under '+rate(2.5)+', moderate to '+rate(7.6)+', heavy above.'));
+}
+function paintDetails(){
+ const c=D.current,rows=[],st=obj(c.storm),sd=num(st?.distance_km),sb=num(st?.bearing_deg);
+ if(sd!==null)rows.push(sd<.5?row('Precipitation modeled at your location','','(model estimate)'):row('Nearest modeled precipitation','~'+dist(sd)+(sb!==null?' '+compass(sb):''),'(model estimate)'));
+ const smoke=num(c.smoke_ugm3);if(smoke!==null)rows.push(row('Near-surface smoke',fixed(smoke,1)+' µg/m³'));
+ const fire=num(c.fire_index);if(fire!==null)rows.push(row('Fire weather index',fixed(fire,1)+' / 100','(Fosberg; weather only)'));
+ const next=D.hourly.filter(h=>h.time+3600>D.source_time).slice(0,24),acc=k=>{const v=next.map(h=>num(h[k])).filter(v=>v!==null);return v.length?{sum:v.reduce((a,b)=>a+b,0),n:v.length}:null},sn=acc('snow_cm'),ic=acc('ice_cm');
+ if(sn||ic){const parts=[sn&&sn.sum>0&&'snow '+depth(sn.sum),ic&&ic.sum>0&&'ice '+depth(ic.sum)].filter(Boolean).join(' · '),n=Math.min(sn?.n??24,ic?.n??24);rows.push(row('Snow/ice next 24 h',parts?parts[0].toUpperCase()+parts.slice(1):'None modeled',n<24?'(only '+n+' h of data)':parts?'(model estimate)':''));}
+ if(!rows.length)return;const d=sec('wx-details','More details');d.lastChild.replaceChildren(el('div','wx-rows'));d.lastChild.firstChild.append(...rows);
+}
+function paintDay(sel){
+ let n=$('wx-daynote');const parts=[];
+ if(sel){const s=str(sel.summary);if(s)parts.push(s);const sn=num(sel.snow_cm),ic=num(sel.ice_cm),acc=[sn>0&&'snow '+depth(sn),ic>0&&'ice '+depth(ic)].filter(Boolean).join(' · ');if(acc)parts.push('Modeled '+acc+'.');}
+ if(!parts.length){if(n)n.hidden=true;return}
+ if(!n){n=el('div','wx-daynote');n.id='wx-daynote';document.querySelector('.card > .current').append(n)}
+ n.hidden=false;n.textContent=parts.join(' ');
+}
+function pirateRender(sel){guard(paintMinutely);guard(paintDetails);guard(()=>paintDay(sel));}
 function paint(){
  $('fahrenheit').setAttribute('aria-pressed',unit==='F');$('celsius').setAttribute('aria-pressed',unit==='C');
  const c=D.current,today=D.daily.find(d=>dateKey(d.time)===dateKey(D.source_time)),sel=selected===null?null:D.daily.find(d=>d.time===selected);
  if(!sel){
-  $('hero').innerHTML=icon(c.weather_code,c.is_day)+'<span class="temp">'+degree(c.temperature_2m)+'</span>';$('cond').textContent=weatherNames[c.weather_code]||'Unknown conditions';
+  $('hero').innerHTML=icon(c.weather_code,c.is_day)+'<span class="temp">'+degree(c.temperature_2m)+'</span>';$('cond').textContent=str(c.condition)||weatherNames[c.weather_code]||'Unknown conditions';
   $('feels').textContent='Feels like '+degree(c.apparent_temperature)+' · H:'+degree(today?.temperature_2m_max)+' L:'+degree(today?.temperature_2m_min);
   $('wind').textContent='Wind '+(missing(c.wind_speed_10m)?'—':Math.round(unit==='F'?c.wind_speed_10m/1.609344:c.wind_speed_10m))+' '+(unit==='F'?'mph':'km/h')+' · Humidity '+percent(c.relative_humidity_2m);
   $('hours-label').textContent='Hourly forecast';
  }else{
-  $('hero').innerHTML=icon(sel.weather_code,true)+'<span class="temp">'+degree(sel.temperature_2m_max)+'</span>';$('cond').textContent=weatherNames[sel.weather_code]||'Unknown conditions';
+  $('hero').innerHTML=icon(sel.weather_code,true)+'<span class="temp">'+degree(sel.temperature_2m_max)+'</span>';$('cond').textContent=str(sel.condition)||weatherNames[sel.weather_code]||'Unknown conditions';
   $('feels').textContent=fmt(sel.time,{weekday:'long'})+' · H:'+degree(sel.temperature_2m_max)+' L:'+degree(sel.temperature_2m_min);
   $('wind').textContent='Chance of precipitation '+percent(sel.precipitation_probability_max);
   $('hours-label').textContent=fmt(sel.time,{weekday:'long'});
@@ -77,14 +188,15 @@ function paint(){
  }
  if(!D.daily.length)$('days').append(el('div','detail','Daily forecast unavailable'));
  $('more').hidden=D.daily.length<=5;$('more').setAttribute('aria-expanded',expanded);$('more').innerHTML='<span>'+(expanded?'Show less':'Show more')+'</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
+ pirateRender(sel);
 }
 try{
  $('city').textContent=D.city;
  const rt=D.retrieved_at?Date.parse(D.retrieved_at):NaN,clockMs=ms=>new Intl.DateTimeFormat('en-US',{timeZone:D.timezone,hour:'numeric',minute:'2-digit'}).format(ms),dayMs=ms=>new Intl.DateTimeFormat('en-US',{timeZone:D.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(ms);
- if(Number.isFinite(rt)){$('valid').textContent='Updated '+clockMs(rt)+(dayMs(rt)!==dayMs(Date.now())?' · '+new Intl.DateTimeFormat('en-US',{timeZone:D.timezone,month:'short',day:'numeric'}).format(rt):'');$('valid').title='Fetched from Open-Meteo at this time ('+D.timezone+'). Static snapshot; it does not refresh.';}
+ if(Number.isFinite(rt)){$('valid').textContent='Updated '+clockMs(rt)+(dayMs(rt)!==dayMs(Date.now())?' · '+new Intl.DateTimeFormat('en-US',{timeZone:D.timezone,month:'short',day:'numeric'}).format(rt):'');$('valid').title='Fetched from '+providerName()+' at this time ('+D.timezone+'). Static snapshot; it does not refresh.';}
  else{$('valid').textContent='Valid '+clock(D.source_time)+' · '+fmt(D.source_time,{month:'short',day:'numeric'});$('valid').title='Forecast valid time; fetch time unavailable. Static snapshot.';}
  const hs=$('hours'),updateNav=()=>{$('hours-prev').hidden=hs.scrollLeft<4;$('hours-next').hidden=hs.scrollLeft+hs.clientWidth>=hs.scrollWidth-4};$('hours-prev').onclick=()=>hs.scrollBy({left:-Math.max(120,hs.clientWidth*.75),behavior:'smooth'});$('hours-next').onclick=()=>hs.scrollBy({left:Math.max(120,hs.clientWidth*.75),behavior:'smooth'});hs.addEventListener('scroll',updateNav,{passive:true});addEventListener('resize',updateNav);requestAnimationFrame(updateNav);
- $('fahrenheit').onclick=()=>{unit='F';paint();};$('celsius').onclick=()=>{unit='C';paint();};$('more').onclick=()=>{expanded=!expanded;if(!expanded&&selected!==null&&D.daily.findIndex(d=>d.time===selected)>=5)selected=null;paint();};paint();
+ pirateInit();$('fahrenheit').onclick=()=>{unit='F';paint();};$('celsius').onclick=()=>{unit='C';paint();};$('more').onclick=()=>{expanded=!expanded;if(!expanded&&selected!==null&&D.daily.findIndex(d=>d.time===selected)>=5)selected=null;paint();};paint();
 }catch(e){document.querySelector('main').replaceChildren(el('div','error','Weather unavailable: invalid forecast timezone or data. No previous forecast substituted.'));}
 </script><script>
 // Hermes inline previews start at a fixed height and do not shrink on their own. Report the card's real
@@ -94,6 +206,6 @@ try{
 function tok(){for(const s of document.scripts){const m=/var t=("[^"]+")/.exec(s.textContent||'');if(m&&/hermes-inline-preview-size/.test(s.textContent))return JSON.parse(m[1]);}return null}
 function fit(){const t=tok(),el=document.querySelector('.card');if(!t||!el)return;const h=Math.ceil(el.getBoundingClientRect().bottom+scrollY+2);if(Math.abs(innerHeight-Math.max(120,h))>2)parent.postMessage({type:'hermes-inline-preview-size',token:t,height:h},'*')}
 addEventListener('load',()=>{fit();[100,300,700,1500].forEach(ms=>setTimeout(fit,ms))});addEventListener('resize',()=>setTimeout(fit,50));
-document.addEventListener('click',()=>{requestAnimationFrame(fit);setTimeout(fit,250)},true);
+const refit=()=>{requestAnimationFrame(fit);setTimeout(fit,250)};document.addEventListener('click',refit,true);document.addEventListener('toggle',refit,true);
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>fit());const go=()=>{const el=document.querySelector('.card');el&&ro.observe(el)};document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go()}
 })()</script></body></html>
