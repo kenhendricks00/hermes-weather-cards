@@ -70,14 +70,62 @@ response without fetching again:
 python skills/weather-cards/scripts/weather_card.py --input forecast.json --output offline.html
 ```
 
-Saved input can be direct Open-Meteo JSON, the script's own envelope or a
-Printing Press `{meta, results}` envelope, with numeric Unix times, °C and
-km/h. ISO local times are rejected rather than guessed across DST.
+Saved input can be direct Open-Meteo JSON, the script's own envelope, a
+Printing Press `{meta, results}` envelope, or a Pirate Weather response (bare
+or the script's envelope), with numeric Unix times, °C and km/h (Pirate `si`
+m/s winds are converted). ISO local times are rejected rather than guessed
+across DST.
 
 Missing values show as a dash, never a fake zero. Bad units, mismatched arrays
 and provider errors fail visibly: the output becomes an error card, the command
 exits nonzero and no older snapshot is substituted. Forecasts are not
 guarantees, live observations or severe-weather alerts.
+
+## Optional: Pirate Weather
+
+Open-Meteo stays the default and needs no key. Pirate Weather is opt-in. Get a
+key at [pirateweather.net](https://pirateweather.net/), put it in the
+environment and ask for it explicitly:
+
+```bash
+export PIRATE_WEATHER_API_KEY=...   # environment only; never a flag or a file in this repo
+python skills/weather-cards/scripts/weather_card.py --provider pirate --city Philadelphia \
+  --latitude 39.97 --longitude -75.13 --cooldown-file ~/.cache/weather-cards/pirate-cooldown.json \
+  --raw-output forecast.json --output forecast.html
+```
+
+- `--provider pirate|auto`: `auto` uses Pirate only when the key is set and
+  says which it picked on stderr. One request per run: `units=ca`, `version=2`,
+  `extend=hourly`; nothing is polled or retried.
+- The key goes only in the `apikey` request header; the URL carries a fixed
+  dummy segment. The script reads no key from arguments (a key on the command
+  line is refused) and never writes it to the card, raw JSON, errors or stderr.
+- Pirate needs coordinates. With only `--city`, the name is geocoded through
+  Open-Meteo as above, then the coordinates (rounded to 4 decimals) go to
+  `api.pirateweather.net`, which also sees your key and network metadata. If
+  Pirate then fails, the fallback reuses those coordinates (no second lookup).
+- `--fallback open-meteo` (default) fetches Open-Meteo when the key is missing,
+  rejected, over quota, or the request fails; the card shows a labeled
+  fallback banner with the reason. `--fallback none` shows the error card and
+  exits nonzero. Stale data is never substituted.
+- Quota: HTTP 429 means the monthly quota is used up. With `--cooldown-file`,
+  the script records when the quota resets (`Ratelimit-Reset`, else one hour)
+  and makes no Pirate request until then. Without it nothing is written.
+  Remaining calls go to stderr and the raw JSON, never into the card.
+- Extra fields, each hidden when missing: next-hour precipitation, alerts,
+  snow/ice/liquid accumulation, near-surface smoke (µg/m³), Fosberg fire index
+  (weather only, not fuels), modeled nearest-storm distance (a model estimate,
+  not radar), and model run times from `flags.sourceTimes`. Daily rows stop at
+  Pirate's 8 days; `--days` applies only to Open-Meteo.
+- `--ai-models` (opt-in, experimental) adds `include=aimodels`, which changes
+  the forecast itself: per Pirate's API spec it prefers AI model values
+  (AIGFS, AIGEFS, ECMWF AIFS where supported) and excludes Canadian models
+  (HRDPS, GDPS, GEPS, REPS). The card says so visibly and lists the AI sources
+  and run times Pirate reports. Leave it off for the standard blend.
+- `--input` re-renders a saved Pirate snapshot offline with no key.
+
+Pirate Weather data follows its own terms at
+[pirateweather.net](https://pirateweather.net/); no endorsement is implied.
 
 ## What this plugin does and touches
 
@@ -85,15 +133,17 @@ guarantees, live observations or severe-weather alerts.
   `geocoding-api.open-meteo.com/v1/search` (city name, only when coordinates
   are omitted) and `api.open-meteo.com/v1/forecast` (coordinates and fields).
   Requests use allowlisted HTTPS hosts, a timeout and a size limit, and refuse
-  redirects. No cache, polling or background refresh.
+  redirects. No cache, polling or background refresh. Opt-in Pirate Weather
+  adds `api.pirateweather.net/forecast` (coordinates and key header).
 - **The card.** No third-party scripts, remote icons, telemetry or network
   fetches. Its only message is the `hermes-inline-preview-size` report to the
   parent frame, sent with the host's own token so the preview fits the card;
   outside a Hermes preview nothing is sent. The attribution link opens
   Open-Meteo only if you click it.
 - **Files.** The script reads its bundled template and the JSON you point it
-  at, and writes the HTML and optional raw JSON you choose. No credentials,
-  cookies, hooks, background jobs or uploads.
+  at, and writes the HTML, optional raw JSON and optional cooldown file you
+  choose. It reads `PIRATE_WEATHER_API_KEY` only for Pirate runs and stores no
+  credentials, cookies, hooks, background jobs or uploads.
 - **Provider terms.** No-key Open-Meteo access is non-commercial and subject to
   its [terms and rate limits](https://open-meteo.com/en/terms); commercial use
   may need a [paid plan](https://open-meteo.com/en/pricing), which this plugin
