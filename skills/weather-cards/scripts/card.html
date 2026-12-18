@@ -45,7 +45,18 @@ const httpsUrl=v=>{try{const u=new URL(str(v));return u.protocol==='https:'?u.hr
 const fixed=(v,d)=>{const s=v.toFixed(d);return /^-?0\.0*$/.test(s)&&v>0?'<'+(1/10**d).toFixed(d):s.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')};
 const rate=v=>unit==='F'?fixed(v/25.4,2)+' in/h':fixed(v,v<1?2:1)+' mm/h',depth=v=>unit==='F'?fixed(v/2.54,1)+' in':fixed(v,1)+' cm',dist=v=>Math.round(unit==='F'?v/1.609344:v)+(unit==='F'?' mi':' km');
 const compass=b=>['N','NE','E','SE','S','SW','W','NW'][Math.round((((b%360)+360)%360)/45)%8];
-const pirateCss='.wx-sec{border-top:1px solid var(--wc-line);padding:10px 17px 12px;font-size:13px}.wx-sec>summary{cursor:pointer;color:var(--wc-muted);margin:0 -4px;padding:2px 4px;border-radius:8px;overflow-wrap:anywhere}.wx-sec>summary:hover{color:var(--wc-fg)}.wx-sec>summary:focus-visible,.wx-sec button:focus-visible,.wx-sec a:focus-visible{outline:2px solid var(--wc-blue);outline-offset:1px}.wx-sec[open]>summary{margin-bottom:8px}.wx-muted{color:var(--wc-muted)}.wx-small{font-size:12px}.wx-banner{margin:10px 10px 0;padding:8px 12px;border-radius:12px;font-size:13px;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 16%,transparent);overflow-wrap:anywhere}.wx-banner .wx-small{margin-top:2px}.wx-rows{display:grid;gap:6px}.wx-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.wx-row>*{min-width:0;overflow-wrap:anywhere}.wx-row>:last-child{text-align:right;margin-left:auto}.wx-chart{display:flex;gap:6px;margin-top:8px}.wx-plot{position:relative;flex:1;min-width:0;height:60px;border-bottom:1px solid var(--wc-track)}.wx-guide{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,currentColor 20%,transparent)}.wx-bar{position:absolute;bottom:0;width:calc(100% / 61 - 1px);min-width:1px;border-radius:2px 2px 0 0;background:var(--wc-blue)}.wx-bar.wx-gap{height:3px;background:color-mix(in srgb,currentColor 25%,transparent)}.wx-scale{position:relative;width:52px;flex:none;height:60px;font-size:10px;line-height:10px}.wx-scale span{position:absolute;left:0;transform:translateY(50%)}.wx-axis{display:flex;justify-content:space-between;margin:3px 58px 0 0;font-size:11px}.wx-alert{padding:8px 0 8px 10px;border-left:3px solid color-mix(in srgb,currentColor 45%,transparent)}.wx-alert+.wx-alert{margin-top:8px}.wx-alert-title{font-weight:600;font-size:14px;overflow-wrap:anywhere}.wx-desc{white-space:pre-line;overflow-wrap:anywhere;margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.wx-desc.wx-full{display:block;-webkit-line-clamp:unset}.wx-link{background:transparent;color:inherit;padding:2px 0;font-size:12px;text-decoration:underline;margin-right:14px}.wx-sec a{color:inherit}.wx-daynote,.wx-ainote{margin-top:8px;font-size:13px;overflow-wrap:anywhere}.wx-ainote{color:var(--wc-muted)}.wx-list{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}@media(max-width:390px){.wx-sec{padding:10px 14px 12px}}';
+const pirateCss='.wx-sec{border-top:1px solid var(--wc-line);padding:10px 17px 12px;font-size:13px}.wx-sec>summary{cursor:pointer;color:var(--wc-muted);margin:0 -4px;padding:2px 4px;border-radius:8px;overflow-wrap:anywhere}.wx-sec>summary:hover{color:var(--wc-fg)}.wx-sec>summary:focus-visible,.wx-sec button:focus-visible,.wx-sec a:focus-visible{outline:2px solid var(--wc-blue);outline-offset:1px}.wx-sec[open]>summary{margin-bottom:8px}.wx-muted{color:var(--wc-muted)}.wx-small{font-size:12px}.wx-banner{margin:10px 10px 0;padding:8px 12px;border-radius:12px;font-size:13px;background:color-mix(in srgb,currentColor 7%,transparent);border:1px solid color-mix(in srgb,currentColor 16%,transparent);overflow-wrap:anywhere}.wx-banner .wx-small{margin-top:2px}.wx-rows{display:grid;gap:6px}.wx-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.wx-row>*{min-width:0;overflow-wrap:anywhere}.wx-row>:last-child{text-align:right;margin-left:auto}.wx-chart{display:flex;gap:6px;margin-top:8px}.wx-plot{position:relative;flex:1;min-width:0;height:60px;border-bottom:1px solid var(--wc-track)}.wx-guide{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,currentColor 20%,transparent)}.wx-bar{position:absolute;bottom:0;width:calc(100% / 61 - 1px);min-width:1px;border-radius:2px 2px 0 0;background:var(--wc-blue)}.wx-bar.wx-gap{height:3px;background:color-mix(in srgb,currentColor 25%,transparent)}.wx-scale{position:relative;width:52px;flex:none;height:60px;font-size:10px;line-height:10px}.wx-scale span{position:absolute;left:0;transform:translateY(50%)}.wx-axis{display:flex;justify-content:space-between;margin:3px 58px 0 0;font-size:11px}.wx-alert{padding:8px 0;overflow-wrap:anywhere}.wx-alert+.wx-alert{border-top:1px solid var(--wc-line)}.wx-alert-title{font-weight:600;font-size:14px;overflow-wrap:anywhere}.wx-desc{white-space:pre-line;overflow-wrap:anywhere;margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.wx-desc.wx-full{display:block;-webkit-line-clamp:unset}.wx-link{background:transparent;color:inherit;padding:2px 0;font-size:12px;text-decoration:underline;margin-right:14px}.wx-sec a{color:inherit}.wx-daynote,.wx-ainote{margin-top:8px;font-size:13px;overflow-wrap:anywhere}.wx-ainote{color:var(--wc-muted)}.wx-list{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}@media(max-width:390px){.wx-sec{padding:10px 14px 12px}}';
+const alertCss=`
+#wx-alerts summary{min-height:44px;box-sizing:border-box;padding:12px 4px;font-weight:600;cursor:pointer;overflow-wrap:anywhere;color:var(--wc-fg)}
+#wx-alerts>summary{margin-bottom:0}
+#wx-alerts[open]>summary .wx-lead,#wx-alerts:not([open])>summary .wx-count{display:none}
+.wx-rest{border-top:1px solid var(--wc-line)}
+.wx-severity{display:inline-block;max-width:100%;box-sizing:border-box;margin:4px 6px 4px 0;padding:2px 6px;border-radius:4px;font-size:12px;font-weight:600;background:#515762;color:white}
+.wx-severity[data-level=extreme]{background:#97152e}
+.wx-severity[data-level=severe]{background:#a53b08}
+.wx-severity[data-level=moderate]{background:#ffe091;color:#4b3100}
+.wx-severity[data-level=minor]{background:#cee9ff;color:#103b60}
+`;
 const reasonLabels={missing_key:'no API key configured',cooldown:'cooling down after a rate limit',quota:'quota reached',unauthorized:'API key rejected',http_error:'service error',network:'network error',invalid_response:'unexpected response'};
 function stamp(ts,withDay){const sameDay=dateKey(ts)===dateKey(D.source_time);return fmt(ts,withDay||!sameDay?{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{hour:'numeric',minute:'2-digit'})}
 const secOrder=['wx-minutely','wx-details','wx-models','wx-ai'];
@@ -57,7 +68,7 @@ function guard(f){try{f()}catch(e){console.error('weather-cards: optional sectio
 function pirateInit(){
  const p=obj(D.provider),a=document.querySelector('.footer a');
  if(p&&a){const url=providerUrls[p.id]||httpsUrl(p.url);a.textContent=providerName();if(url)a.href=url;}
- const x=document.createElement('style');x.textContent=pirateCss;document.head.append(x);
+ const x=document.createElement('style');x.textContent=pirateCss+alertCss;document.head.append(x);
  guard(()=>{const f=obj(D.fallback);if(!f)return;
   const name=id=>providerNames[id]||str(id)||'Preferred provider',b=el('div','wx-banner'),ra=num(f.retry_after);b.id='wx-fallback';b.setAttribute('role','status');
   b.append(el('div',null,name(f.requested)+' unavailable ('+(reasonLabels[f.reason]||'error')+(ra!==null?' · retry after '+stamp(ra):'')+') — showing '+name(f.used)));
@@ -65,14 +76,23 @@ function pirateInit(){
   document.querySelector('.card').prepend(b);});
  guard(()=>{const al=Array.isArray(D.alerts)?D.alerts.filter(obj):[];if(!al.length)return;
   const first=str(al[0].title)||'Weather alert',d=el('details','wx-sec');d.id='wx-alerts';
-  d.append(el('summary',null,(al.length===1?'Alert: ':al.length+' alerts: ')+first+(al.length>1?' and more':'')));
-  const body=el('div','wx-body');
+  const warnings=al.filter(a=>a.warning===true).length,other=al.length-warnings;
+  d.open=warnings>0;
+  const summary=el('summary'),headline=(al.length===1?'Alert: ':al.length+' alerts: ')+first+(al.length>1?' and more':'');
+  if(warnings)summary.append(el('span','wx-lead',headline),el('span','wx-count',warnings===1?'1 priority alert':warnings+' priority alerts'));
+  else summary.textContent=headline;
+  d.append(summary);
+  const body=el('div','wx-body'),rest=warnings&&other?el('details','wx-rest'):null;
+  if(rest)rest.append(el('summary',null,other===1?'1 other notice':other+' other notices'));
   for(const a of al){const n=el('div','wx-alert');n.append(el('div','wx-alert-title',str(a.title)||'Weather alert'));
-   const meta=[str(a.severity)&&'Severity: '+str(a.severity),Array.isArray(a.regions)&&a.regions.map(str).filter(Boolean).join(', ')].filter(Boolean).join(' · ');if(meta)n.append(el('div','wx-small wx-muted',meta));
+   const severity=str(a.severity)||'Unknown',label=el('span','wx-severity','Severity: '+severity);
+   label.dataset.level=severity.toLowerCase();n.append(label);
+   if(Array.isArray(a.regions))n.append(el('span','wx-small wx-muted',a.regions.map(str).filter(Boolean).join(', ')));
    const t=num(a.time),e=num(a.expires),when=[t!==null&&'Effective '+stamp(t,true),e!==null&&'expires '+stamp(e,true)].filter(Boolean).join(' · ');if(when)n.append(el('div','wx-small wx-muted',when));
    const desc=str(a.description);if(desc){const p=el('div','wx-desc',desc);n.append(p);if(desc.length>220||desc.split('\n').length>4){const t=el('button','wx-link','Show full text');t.type='button';t.setAttribute('aria-expanded','false');t.onclick=()=>{const on=p.classList.toggle('wx-full');t.textContent=on?'Show less':'Show full text';t.setAttribute('aria-expanded',on)};n.append(t);}}
    const u=httpsUrl(a.uri);if(u){const l=el('a','wx-link','More info');l.href=u;l.target='_blank';l.rel='noopener noreferrer';n.append(l);}
-   body.append(n);}
+   (rest&&a.warning!==true?rest:body).append(n);}
+  if(rest)body.append(rest);
   body.append(el('div','wx-small wx-muted','Alerts relayed by Pirate Weather from government sources; not an official warning service. Check local authorities.'));
   d.append(body);document.querySelector('.card > .current').after(d);});
  guard(()=>{const m=obj(D.models),src=Array.isArray(m?.sources)?m.sources.filter(obj):[];if(!src.length)return;

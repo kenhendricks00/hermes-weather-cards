@@ -168,10 +168,35 @@ class PirateNormalize(unittest.TestCase):
         for k in 'abcde':
             self.assertIsNone(s[k]['run_time'], k)
 
+    def test_alerts_prioritize_warnings_before_display_limit(self):
+        f = pirate_fixture()
+        f['alerts'] = [{'title': 'Special Weather Statement', 'severity': 'Minor'} for _ in range(20)]
+        f['alerts'] += [{'title': 'Ice Storm Warning', 'severity': 'Severe'},
+                        {'title': 'Expired Warning', 'severity': 'Extreme', 'expires': NOW},
+                        {'title': 'Flash Flood WARNING', 'severity': 'extreme'},
+                        {'title': 'Flood Warning', 'severity': 'Severe'}]
+        alerts = w.normalize(f)['alerts']
+        self.assertEqual(len(alerts), 20)
+        self.assertEqual([a['title'] for a in alerts[:4]],
+                         ['Flash Flood WARNING', 'Ice Storm Warning', 'Flood Warning', 'Special Weather Statement'])
+        self.assertNotIn('Expired Warning', [a['title'] for a in alerts])
+
+    def test_alerts_at_snapshot_time(self):
+        raw = pirate_envelope()
+        raw['forecast']['alerts'] = [
+            {'title': 'Old Warning', 'expires': NOW + 60},
+            {'title': 'Winter Storm Warning issued by Test Office', 'expires': NOW + 300},
+            {'title': 'Local Emergency', 'expires': -999},
+            {'title': 'Severe Weather Statement', 'severity': 'Unknown'}]
+        alerts = w.normalize(raw)['alerts']
+        self.assertEqual([(a['title'], a['warning']) for a in alerts], [
+            ('Winter Storm Warning issued by Test Office', True), ('Local Emergency', True),
+            ('Severe Weather Statement', False)])
+
     def test_alerts(self):
         a = w.normalize(pirate_fixture())['alerts']
         self.assertEqual(len(a), 1)
-        self.assertEqual(a[0], {'title': 'Synthetic Wind Advisory', 'severity': 'Moderate', 'regions': ['Synthetic County', 'Example Valley'],
+        self.assertEqual(a[0], {'title': 'Synthetic Wind Advisory', 'warning': False, 'severity': 'Moderate', 'regions': ['Synthetic County', 'Example Valley'],
                                 'time': NOW - 3600, 'expires': NOW + 6 * 3600, 'description': 'Synthetic test alert. Not a real warning.',
                                 'uri': 'https://example.com/synthetic-alert'})
         for uri in ('http://example.com/x', 'javascript:alert(1)', 'https://', 5):
@@ -360,7 +385,9 @@ class PirateFetch(unittest.TestCase):
                 self.assertEqual(self.fail_with(response(pirate_fixture())).reason, 'invalid_response')
 
     def test_malformed_regions_do_not_escape(self):
-        f = pirate_fixture(); f['alerts'][0]['regions'] = 5
+        f = pirate_fixture()
+        # The mock fetch uses the real clock; keep this malformed-region notice unexpired.
+        f['alerts'][0].update(regions=5, expires=-999)
         with patch.object(w, 'build_opener', return_value=opener_for(response(f))):
             env = w.fetch_pirate('X', 1, 2, KEY)
         self.assertEqual(w.normalize(env)['alerts'][0]['regions'], [])

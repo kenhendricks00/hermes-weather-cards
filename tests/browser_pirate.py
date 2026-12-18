@@ -170,6 +170,42 @@ def check_pirate(c):
     print('PASS: Pirate attribution, minutely chart (61 bars, axis, legend, aria), alerts, details, models (AI tags), visible AI-blend note + AI section, day summaries, 8-day horizon, unit toggles')
 
 
+def check_alert_priority(c):
+    raw = pirate_envelope()
+    events = [('Special Weather Statement', 'Minor'), ('Winter Storm Watch', 'Severe'),
+              ('Ice Storm Warning', 'SEVERE'), ('Snow Squall Warning', 'Extreme'),
+              ('Wind Advisory', 'Moderate'), ('Flood Warning', None)]
+    raw['forecast']['alerts'] = [dict(title=t, severity=s, description='Test notice only.') for t, s in events]
+    p = c.load(w.normalize(raw))
+    alerts = p.locator('#wx-alerts')
+    assert 'Snow Squall Warning' in c.text('#wx-alerts > summary')
+    assert '3 priority alerts' in alerts.locator(':scope > summary').inner_text()
+    assert alerts.evaluate('e=>e.open'), 'warning did not expand on load'
+    assert alerts.locator('.wx-alert-title:visible').all_text_contents() == [
+        'Snow Squall Warning', 'Ice Storm Warning', 'Flood Warning']
+    alerts.locator('details > summary').press('Enter')
+    assert alerts.locator('.wx-alert-title:visible').all_text_contents()[3:] == [
+        'Winter Storm Watch', 'Wind Advisory', 'Special Weather Statement']
+    colors = alerts.locator('.wx-alert').evaluate_all(
+        "xs=>xs.map(x=>getComputedStyle(x.querySelector('.wx-severity')||x).backgroundColor)")
+    assert len(set(colors)) == 5 and colors[1] == colors[3], colors
+    for label in ('Extreme', 'SEVERE', 'Unknown', 'Severe', 'Moderate', 'Minor'):
+        assert 'Severity: ' + label in alerts.inner_text()
+    for mode in ('light', 'dark'):
+        p.emulate_media(color_scheme=mode)
+        ratio, who = p.evaluate(CONTRAST_JS, '#wx-alerts')
+        assert ratio >= 4.5, (mode, ratio, who)
+    alerts.locator(':scope > summary').click()
+    assert 'Snow Squall Warning' in alerts.locator(':scope > summary').inner_text()
+    p.locator('#fahrenheit').click()
+    assert not alerts.evaluate('e=>e.open'), 'manual close lost after changing units'
+    p.emulate_media(color_scheme='light')
+    raw['forecast']['alerts'] = raw['forecast']['alerts'][:2]
+    p = c.load(w.normalize(raw))
+    assert not p.locator('#wx-alerts').evaluate('e=>e.open'), 'watch or statement auto-opened'
+    print('PASS: warnings first and open, lesser notices tucked away, manual close retained')
+
+
 def check_snow_units(c):
     d = pirate(False)
     fut = [h for h in d['hourly'] if h['time'] > d['source_time']]
@@ -412,6 +448,7 @@ def main():
         browser = pw.chromium.launch(headless=True, **({'channel': channel} if channel else {}))
         c = Card(browser, tmp, viewport={'width': 390, 'height': 1000}, device_scale_factor=1)
         check_open_meteo(c); check_pirate(c); check_snow_units(c); check_missing(c); check_fallback(c)
+        check_alert_priority(c)
         check_hostile(c); check_keyboard(c); check_layout(c, a.require_host_contrast)
         check_host_sizing(browser, tmp)
         if a.screenshots:

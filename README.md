@@ -112,6 +112,12 @@ python skills/weather-cards/scripts/weather_card.py --provider pirate --city Phi
   the script records when the quota resets (`Ratelimit-Reset`, else one hour)
   and makes no Pirate request until then. Without it nothing is written.
   Remaining calls go to stderr and the raw JSON, never into the card.
+- Alerts are a snapshot, not push notifications. English warning and emergency
+  titles open first; watches, advisories and statements stay folded. Within
+  each group, notices sort by provider severity (also shown as text and color).
+  Missing or unrecognized severity is neutral. The card skips alerts expired
+  at snapshot time, keeps unknown expiries, and displays up to 20 notices
+  after sorting. Check the issuing authority for live updates.
 - Extra fields, each hidden when missing: next-hour precipitation, alerts,
   snow/ice/liquid accumulation, near-surface smoke (µg/m³), Fosberg fire index
   (weather only, not fuels), modeled nearest-storm distance (a model estimate,

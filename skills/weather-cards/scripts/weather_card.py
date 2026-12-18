@@ -443,8 +443,31 @@ def normalize_pirate(raw, data, city):
         def regions(v):
             v = [v] if isinstance(v, str) else v if isinstance(v, list) else []
             return [x.strip()[:200] for x in v if isinstance(x, str) and x.strip()][:50]
-        alerts = [{'title': text(a.get('title')), 'severity': text(a.get('severity'), 40), 'regions': regions(a.get('regions')),
-                   'time': stamp(a, 'time'), 'expires': stamp(a, 'expires'), 'description': text(a.get('description'), 5000), 'uri': https(a.get('uri'))} for a in alerts[:20]]
+        # Rank before capping so a long list of statements cannot hide a warning.
+        # Expiry is relative to this snapshot, not the wall clock on offline replay.
+        as_of = now
+        fetched = raw.get('retrieved_at')
+        if isinstance(fetched, str):
+            try:
+                ts = datetime.fromisoformat(fetched.replace('Z', '+00:00'))
+                if ts.tzinfo:
+                    as_of = max(now, ts.timestamp())
+            except (ValueError, OSError, OverflowError):
+                pass
+        ranks = {'extreme': 0, 'severe': 1, 'moderate': 2, 'minor': 3}
+
+        def warning(a):
+            title = text(a.get('title')) or ''
+            return bool(re.search(r'\b(?:warning|emergency)\b', title, re.I))
+
+        def priority(a):
+            severity = (text(a.get('severity'), 40) or '').casefold()
+            return not warning(a), ranks.get(severity, 4)
+
+        current_alerts = (a for a in alerts if (end := stamp(a, 'expires')) is None or end > as_of)
+        alerts = [{'title': text(a.get('title')), 'warning': warning(a), 'severity': text(a.get('severity'), 40), 'regions': regions(a.get('regions')),
+                   'time': stamp(a, 'time'), 'expires': stamp(a, 'expires'), 'description': text(a.get('description'), 5000), 'uri': https(a.get('uri'))}
+                  for a in sorted(current_alerts, key=priority)[:20]]
     times = flags.get('sourceTimes')
     sources = [{'id': k, 'label': MODEL_LABELS.get(k, k.upper()), 'run_time': pirate_time(v), 'ai': bool(AI_SOURCE.search(k))}
                for k, v in (times.items() if isinstance(times, dict) else []) if isinstance(k, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,40}', k)][:40]
